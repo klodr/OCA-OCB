@@ -79,3 +79,36 @@ class TestMailingUi(MassMailCommon, HttpCaseWithUserDemo):
 
     def test_mass_mailing_code_view_tour(self):
         self.start_tour("/odoo?debug=tests", 'mass_mailing_code_view_tour', login="demo")
+
+    def test_mailing_readonly_inline_placeholders(self):
+        """A sent mailing with a <t> wrapping elements opens without error and
+        only the <t> with inline contents are marked as inline."""
+        mailing = self.env['mailing.mailing'].create({
+            'subject': 'Sent mailing with a conditional line',
+            'mailing_model_id': self.env['ir.model']._get_id('res.partner'),
+            'state': 'done',
+            'body_arch': (
+                '<div class="o_layout"><p>'
+                '<t t-if="object.city" class="o_test_inline">City: <t t-out="object.city"></t><br></t>'
+                '</p><t t-if="object.street" class="o_test_block"><div>block</div></t></div>'
+            ),
+        })
+        self.browser_js(
+            f'/odoo/action-mass_mailing.mailing_mailing_action_mail/{mailing.id}',
+            """
+            const check = () => {
+                const frame = document.querySelector(".o_field_widget[name='body_arch'] iframe");
+                const body = frame && frame.contentDocument.body;
+                if (!body || !body.querySelector("t.o_test_inline[data-oe-t-inline]")) {
+                    setTimeout(check, 100);
+                } else if (body.querySelector("t.o_test_block[data-oe-t-inline]")) {
+                    console.error("a <t> holding a block element is marked inline");
+                } else {
+                    console.log("test successful");
+                }
+            };
+            check();
+            """,
+            ready="!!document.querySelector('.o_form_view')",
+            login='admin',
+        )

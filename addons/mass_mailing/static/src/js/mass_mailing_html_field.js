@@ -785,7 +785,7 @@ export class MassMailingHtmlField extends HtmlField {
                 } else {
                     return (
                         child.nodeType !== Node.ELEMENT_NODE ||
-                        iframe.contentWindow.getComputedStyle(child).display === "inline"
+                        child.ownerDocument.defaultView.getComputedStyle(child).display === "inline"
                     );
                 }
             });
